@@ -49,6 +49,17 @@ jobs:
           git-tag-version: false
           force-install: false
 
+      # cargo-verison runs `cargo generate-lockfile`, which re-resolves every
+      # dependency to its newest compatible release: that would ship (and
+      # commit) dependency versions the checks never ran against, and undo any
+      # deliberate pin. Put the committed lockfile back and only bump the
+      # workspace crates' own entries in it.
+      - name: Keep the committed dependency versions
+        run: |
+          git checkout -- Cargo.lock
+          cargo update --workspace
+          git diff --stat Cargo.lock
+
       - name: Docker buildx setup
         uses: docker/setup-buildx-action@v4
         with:
@@ -96,19 +107,27 @@ jobs:
           git config user.name "$CARGO_TAG_NAME"
           git config user.email "$CARGO_TAG_EMAIL"
 
+      # Bump only (no commit): the commit and tag are made below, after the
+      # lockfile fix, in the same format cargo-verison used.
       - name: Cargo Verison
         id: verison
         uses: dimitrmo/cargo-verison-action@v1.0.49
         with:
           workspace: true
+          git-tag-version: false
           force-install: false
-          message: |
-            Release %s
 
-            [skip ci]
+      # cargo-verison runs `cargo generate-lockfile`, which re-resolves every
+      # dependency to its newest compatible release: that would ship (and
+      # commit) dependency versions the checks never ran against, and undo any
+      # deliberate pin. Put the committed lockfile back and only bump the
+      # workspace crates' own entries in it.
+      - name: Keep the committed dependency versions
+        run: |
+          git checkout -- Cargo.lock
+          cargo update --workspace
+          git diff --stat Cargo.lock
 
-      # The bump above is only a local commit and tag until pushed: refuse to
-      # push a version that differs from the one the images were published as.
       - name: Check version matches the published images
         env:
           COMMITTED: ${{ steps.verison.outputs.next_version }}
@@ -119,8 +138,13 @@ jobs:
             exit 1
           fi
 
-      - name: Git push
+      - name: Commit, tag and push
+        env:
+          VERSION: ${{ steps.verison.outputs.next_version }}
         run: |
+          git add Cargo.toml Cargo.lock
+          git commit -m "Release $VERSION" -m "[skip ci]"
+          git tag "$VERSION"
           GIT_BRANCH=${GITHUB_BASE_REF:-${GITHUB_REF#refs/heads/}}
           echo "Current branch $GIT_BRANCH"
           git push origin "$GIT_BRANCH"

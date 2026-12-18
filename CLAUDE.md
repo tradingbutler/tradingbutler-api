@@ -232,7 +232,11 @@ CI (`.github/workflows/`, self-hosted runners):
   version in the working tree with cargo-verison, then one bake builds and pushes all four
   `dimitrmok/tradingbutler-*` images tagged `<version>` + `latest`), then `Commit` (commits and
   tags the same bump, refusing to push if its version differs from the published one).
-  Releases queue (`cancel-in-progress: false`) rather than cancel.
+  Releases queue (`cancel-in-progress: false`) rather than cancel. cargo-verison runs
+  `cargo generate-lockfile` on every bump (re-resolving *all* dependencies to their newest
+  compatible versions), so both jobs restore the committed `Cargo.lock` right after it and run
+  `cargo update --workspace`, which only bumps the workspace crates' own entries — the images
+  ship the dependency versions the checks ran against, and `cargo update --precise` pins survive.
 
 There's no separate integration-test stage — `cargo test` coverage is currently limited to
 pure/parsing logic (see each crate's `#[cfg(test)] mod tests`), not the Redis-/network-dependent
