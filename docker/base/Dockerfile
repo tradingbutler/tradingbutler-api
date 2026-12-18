@@ -38,7 +38,7 @@ RUN if [ "${TARGETPLATFORM}" = "linux/amd64" ]; then \
       curl -fsSL https://ziglang.org/download/${ZIG_VERSION}/zig-x86_64-linux-${ZIG_VERSION}.tar.xz \
         | tar -xJ -C /opt \
       && ln -sf /opt/zig-x86_64-linux-${ZIG_VERSION}/zig /usr/local/bin/zig \
-      && printf '#!/bin/sh\nexec zig cc --target=aarch64-linux-musl -fno-sanitize=undefined $(printf "%%s\\n" "$@" | sed "/^--target=/d")\n' \
+      && printf '#!/bin/sh\nexec zig cc --target=aarch64-linux-musl $(printf "%%s\\n" "$@" | sed "/^--target=/d")\n' \
            > /usr/local/bin/aarch64-linux-musl-gcc \
       && printf '#!/bin/sh\nexec zig ar "$@"\n' \
            > /usr/local/bin/aarch64-linux-musl-ar \

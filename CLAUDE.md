@@ -216,11 +216,8 @@ cargo test -p common <name>
 Every binary serves `GET /healthz` (200) and `GET /version` (`{"version":"…"}`) on its HTTP port via
 `common::health::router()` (json-writer spawns a small listener just for these).
 
-Each binary's `main.rs` installs the rustls **aws-lc-rs** crypto provider (not `ring`, whose
-`default_provider()` is deprecated since rustls 0.23.48 and fails `make lint`), inits `env_logger`,
-loads `Env`, then `init().await` + `start().await`. `aws-lc-sys` is C built from source: the base
-image's `zig cc` wrapper for aarch64-musl passes `-fno-sanitize=undefined`, because aws-lc builds
-jitterentropy at `-O0`, where zig enables UBSan runtime calls the gcc linker can't resolve.
+Each binary's `main.rs` installs the rustls ring crypto provider, inits `env_logger`, loads `Env`,
+then `init().await` + `start().await`.
 
 `.github/workflows/release.yml` runs on every push to `master`: a `Lint` job
 (`cargo fmt --all -- --check` + `cargo clippy --all --all-features -- -D warnings -D dead_code`)
