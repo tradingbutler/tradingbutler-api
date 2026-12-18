@@ -10,7 +10,7 @@ checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
 name = "admin-api"
-version = "0.1.33"
+version = "0.1.34"
 dependencies = [
  "anyhow",
  "axum",
@@ -336,7 +336,7 @@ dependencies = [
 
 [[package]]
 name = "collector"
-version = "0.1.33"
+version = "0.1.34"
 dependencies = [
  "anyhow",
  "axum",
@@ -378,7 +378,7 @@ dependencies = [
 
 [[package]]
 name = "common"
-version = "0.1.33"
+version = "0.1.34"
 dependencies = [
  "anyhow",
  "async-stream",
@@ -973,7 +973,7 @@ dependencies = [
 
 [[package]]
 name = "json-writer"
-version = "0.1.33"
+version = "0.1.34"
 dependencies = [
  "anyhow",
  "axum",
@@ -1241,7 +1241,7 @@ dependencies = [
 
 [[package]]
 name = "rate-streamer"
-version = "0.1.33"
+version = "0.1.34"
 dependencies = [
  "anyhow",
  "axum",
@@ -1352,9 +1352,9 @@ dependencies = [
 
 [[package]]
 name = "rustls"
-version = "0.23.46"
+version = "0.23.49"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "48e13bd8c0e9365c43cfa5c9e8f9ad49d3c8444926c9aac819e0e4dc503c8fdf"
+checksum = "4f50569e424c72a5b49c9f321ca3ecde65f8eb362d4e4c97d651575eb6bec11f"
 dependencies = [
  "log",
  "once_cell",
