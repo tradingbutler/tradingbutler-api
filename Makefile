@@ -5,7 +5,7 @@ format:
 	cargo fmt --all
 
 lint: format
-	cargo clippy --all --all-targets -- -D warnings -D dead_code
+	cargo clippy --all --all-targets --all-features -- -D warnings -D dead_code
 
 test:
 	cargo test --all --all-features
@@ -32,39 +32,26 @@ run:
 prod:
 	cargo build --release --all-features
 
+# Images are defined in docker-bake.hcl and built from one Dockerfile
+# (docker/Dockerfile) that compiles the workspace once per architecture.
+# Multi-platform builds need a docker-container builder (`docker buildx create --use`).
 docker-base:
-	docker buildx build --platform linux/amd64,linux/arm64 \
-	  -f docker/base/Dockerfile \
-	  -t tradingbutler-base \
-	  --load .
+	docker buildx bake base --load
+
+docker-images:
+	docker buildx bake
 
 docker-collector:
-	docker buildx build --platform linux/amd64,linux/arm64 \
-	  --build-arg BASE_IMAGE=tradingbutler-base \
-	  --build-arg APP_NAME=collector \
-	  -f docker/collector/Dockerfile \
-	  -t dimitrmok/tradingbutler-collector .
+	docker buildx bake collector
 
 docker-json-writer:
-	docker buildx build --platform linux/amd64,linux/arm64 \
-	  --build-arg BASE_IMAGE=tradingbutler-base \
-	  --build-arg APP_NAME=json-writer \
-	  -f docker/json-writer/Dockerfile \
-	  -t dimitrmok/tradingbutler-json-writer .
+	docker buildx bake json-writer
 
 docker-admin-api:
-	docker buildx build --platform linux/amd64,linux/arm64 \
-	  --build-arg BASE_IMAGE=tradingbutler-base \
-	  --build-arg APP_NAME=admin-api \
-	  -f docker/admin-api/Dockerfile \
-	  -t dimitrmok/tradingbutler-admin-api .
+	docker buildx bake admin-api
 
 docker-rate-streamer:
-	docker buildx build --platform linux/amd64,linux/arm64 \
-	  --build-arg BASE_IMAGE=tradingbutler-base \
-	  --build-arg APP_NAME=rate-streamer \
-	  -f docker/rate-streamer/Dockerfile \
-	  -t dimitrmok/tradingbutler-rate-streamer .
+	docker buildx bake rate-streamer
 
 .PHONY: dev run collector admin-api rate-streamer json-writer prod format lint test \
-        docker-base docker-collector docker-json-writer docker-admin-api docker-rate-streamer
+        docker-base docker-images docker-collector docker-json-writer docker-admin-api docker-rate-streamer

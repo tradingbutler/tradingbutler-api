@@ -66,3 +66,12 @@ case "\$1" in
 esac
 EOF
 RUN chmod +x /get_rust_target.sh
+
+# Dependency-layer caching for the app images (docker/Dockerfile): cargo-chef
+# compiles the workspace's dependencies in a layer keyed only on the manifests
+# and Cargo.lock, so a source-only change reuses it instead of rebuilding them.
+ARG CARGO_CHEF_VERSION=0.1.78
+RUN cargo install --locked cargo-chef --version ${CARGO_CHEF_VERSION}
+
+# Preinstall both musl targets so app builds don't download them every time.
+RUN rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl

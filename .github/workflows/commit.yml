@@ -1,0 +1,48 @@
+name: Commit
+
+# Branch pipeline: every push to a branch other than master. Runs the release's
+# checks plus a full image build for both architectures (nothing is pushed or
+# tagged), so Dockerfile and cross-compile breakage shows up on the branch
+# instead of in the release. Merges to master run release.yml.
+#
+# Push only, no pull_request trigger: these are self-hosted runners with the
+# host's Docker socket, so code from forks must never run on them.
+
+on:
+  push:
+    branches-ignore:
+      - master
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  Checks:
+    uses: ./.github/workflows/checks.yml
+
+  # In parallel with Checks: the build doesn't depend on them.
+  Images:
+    runs-on: self-hosted
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Docker buildx setup
+        uses: docker/setup-buildx-action@v4
+        with:
+          driver-opts: network=host
+
+      - name: Build images
+        uses: docker/bake-action@v7
+        with:
+          source: .
+          files: ./docker-bake.hcl
+          set: |
+            *.cache-from=type=gha,scope=api
+            *.cache-to=type=gha,scope=api,mode=max
