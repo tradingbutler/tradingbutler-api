@@ -1,0 +1,68 @@
+name: Checks
+
+# Lint and tests. Called by commit.yml (branches) and release.yml (master), so
+# a branch is held to exactly the checks its release will run.
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  Lint:
+    runs-on: self-hosted
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      # Lint with the compiler that builds the shipped binaries: the version is
+      # read from the base image's `FROM rust:<version>-...` line, so the two
+      # can't drift apart.
+      - name: Rust version of the base image
+        id: rust
+        run: |
+          version="$(sed -nE 's/^FROM rust:([0-9.]+)-.*/\1/p' docker/base/Dockerfile)"
+          test -n "$version" || { echo "no 'FROM rust:<version>' in docker/base/Dockerfile"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Install Rust ${{ steps.rust.outputs.version }}
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.rust.outputs.version }}
+          components: rustfmt, clippy
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      # --all-targets lints the tests too, as `make lint` does locally.
+      - name: Clippy
+        run: cargo clippy --all --all-targets --all-features --locked -- -D warnings -D dead_code
+
+  Test:
+    runs-on: self-hosted
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Rust version of the base image
+        id: rust
+        run: |
+          version="$(sed -nE 's/^FROM rust:([0-9.]+)-.*/\1/p' docker/base/Dockerfile)"
+          test -n "$version" || { echo "no 'FROM rust:<version>' in docker/base/Dockerfile"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Install Rust ${{ steps.rust.outputs.version }}
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.rust.outputs.version }}
+
+      - name: Run tests
+        run: cargo test --all --all-features --locked

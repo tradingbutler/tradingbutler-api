@@ -222,21 +222,43 @@ loads `Env`, then `init().await` + `start().await`. `aws-lc-sys` is C built from
 image's `zig cc` wrapper for aarch64-musl passes `-fno-sanitize=undefined`, because aws-lc builds
 jitterentropy at `-O0`, where zig enables UBSan runtime calls the gcc linker can't resolve.
 
-`.github/workflows/release.yml` runs on every push to `master`: a `Lint` job
-(`cargo fmt --all -- --check` + `cargo clippy --all --all-features -- -D warnings -D dead_code`)
-gates a `Build` job (`cargo test` + release build) and `Build-Base`/`Publish`, which build and push versioned
-`dimitrmok/tradingbutler-*` Docker images, then auto-commit a version bump + tag. There's no
-separate integration-test stage — `cargo test` coverage is currently limited to pure/parsing
-logic (see each crate's `#[cfg(test)] mod tests`), not the Redis-/network-dependent handler
-bodies.
+CI (`.github/workflows/`, self-hosted runners):
+- `checks.yml` — reusable `Lint` (`cargo fmt --check` + `cargo clippy --all --all-targets
+  --all-features --locked -- -D warnings -D dead_code`) and `Test` (`cargo test --all
+  --all-features --locked`) jobs. The Rust version is read from `docker/base/Dockerfile`'s
+  `FROM rust:<version>` line, so lint/test always use the compiler that builds the shipped
+  binaries — bump it there, nowhere else.
+- `commit.yml` — every push to a non-`master` branch: `checks.yml` plus a full
+  `docker buildx bake` of all images for both architectures, pushing nothing. Push-only (no
+  `pull_request` trigger) so fork code never runs on the self-hosted runners.
+- `release.yml` — every push to `master`: `checks.yml`, then `Publish` (bumps the workspace
+  version in the working tree with cargo-verison, then one bake builds and pushes all four
+  `dimitrmok/tradingbutler-*` images tagged `<version>` + `latest`), then `Commit` (commits and
+  tags the same bump, refusing to push if its version differs from the published one).
+  Releases queue (`cancel-in-progress: false`) rather than cancel. cargo-verison runs
+  `cargo generate-lockfile` on every bump (re-resolving *all* dependencies to their newest
+  compatible versions), so both jobs restore the committed `Cargo.lock` right after it and run
+  `cargo update --workspace`, which only bumps the workspace crates' own entries — the images
+  ship the dependency versions the checks ran against, and `cargo update --precise` pins survive.
+
+There's no separate integration-test stage — `cargo test` coverage is currently limited to
+pure/parsing logic (see each crate's `#[cfg(test)] mod tests`), not the Redis-/network-dependent
+handler bodies.
 
 ## Deployment
 
 There is no root `docker-compose.yml`/`api/Dockerfile` anymore (an earlier, single-service
 version of both existed and is long gone) — production deploy is `env/docker-compose.yaml` +
-`env/traefik.yaml` (see root `CLAUDE.md`), and each binary has its own Dockerfile under
-`api/docker/{base,collector,json-writer,rate-streamer,admin-api}/Dockerfile`, built via
-`make docker-<name>` from this directory (`base` first — the others take it as `BASE_IMAGE`).
+`env/traefik.yaml` (see root `CLAUDE.md`). Images are defined in `docker-bake.hcl`:
+`docker/base/Dockerfile` is the builder toolchain (amd64 only — it is only ever a build stage),
+and `docker/Dockerfile` builds all four services from it, linked as the named context
+`tradingbutler-base` (`target:base`), so the base always comes from the same commit and is not
+published. Its builder stage compiles every binary in one cargo invocation per architecture
+(cross-compiling to musl on the build host, no QEMU), with `cargo-chef` caching the dependency
+build in a layer keyed on the manifests + `Cargo.lock`; each service stage only copies its binary
+onto `distroless/static`. Locally: `make docker-images` (all), `make docker-<name>` (one), or
+`make docker-base` (loads the toolchain image) — multi-platform builds need a docker-container
+builder.
 
 `admin`/`admin-api` aren't actually wired for live traffic in `env/docker-compose.yaml` yet
 (the `admin` service's Traefik router points at an entrypoint that doesn't exist, and none of
