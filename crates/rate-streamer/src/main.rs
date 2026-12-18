@@ -6,7 +6,7 @@ use rate_streamer::RateStreamer;
 async fn main() -> anyhow::Result<()> {
     let env = common::env::Env::init()?;
 
-    rustls::crypto::ring::default_provider()
+    rustls::crypto::aws_lc_rs::default_provider()
         .install_default()
         .expect("install rustls crypto provider");
 
